@@ -709,3 +709,66 @@ details summary {
 .error-box {
   margin-top: 12px;
 }
+
+/* ---------- exploring your own moves ---------- */
+.variation {
+  border: 1px dashed var(--accent);
+  border-radius: 10px;
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+  background: rgba(79, 140, 255, 0.07);
+}
+.variation-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.variation-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.variation-moves .mv {
+  padding: 4px 6px;
+}
+.btn.small {
+  min-height: 34px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.spinner {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.25);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+  flex: none;
+  display: inline-block;
+}
+.spinner.big {
+  width: 26px;
+  height: 26px;
+}
+.pending-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.5);
+  border-top-color: var(--accent);
+  animation: spin 0.8s linear infinite;
+  background: rgba(28, 30, 34, 0.6);
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .pending-badge {
+    animation-duration: 3s;
+  }
+}

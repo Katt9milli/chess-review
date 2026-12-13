@@ -1,5 +1,5 @@
 import { Chess, type Color, type Square } from 'chess.js';
-import type { AnalysisEngine, EngineLine } from './engine';
+import type { AnalysisEngine, EngineLine, EngineResult } from './engine';
 import { PIECE_VALUE, epd, hangingPieces, lineOutcome, other, pvToSan, uciToMove } from './chessUtil';
 import openingsData from './data/openings.json';
 import { explainMove, type Explanation } from './explain';
@@ -187,18 +187,13 @@ export async function analyzeGame(pgn: string, engine: AnalysisEngine, opts: Ana
   const analyzeOne = async (i: number) => {
     if (opts.signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
     const fen = fens[i];
-    const c = new Chess(fen);
-    const stm = c.turn();
-    if (c.isCheckmate()) {
-      positions[i] = { fen, eval: { mate: 0, winner: other(stm) }, lines: [], depth: 0 };
-    } else if (c.isStalemate() || c.isInsufficientMaterial()) {
-      positions[i] = { fen, eval: { cp: 0 }, lines: [], depth: 0 };
+    const terminal = terminalPosition(fen);
+    if (terminal) {
+      positions[i] = terminal;
     } else {
       const res = await engine.analyze(fen, opts.depth, 2);
       if (opts.signal?.aborted) throw new DOMException('Analysis cancelled', 'AbortError');
-      const lines: Line[] = res.lines.map((l) => ({ eval: engineLineToEval(l, stm), pv: l.pv, san: pvToSan(fen, l.pv, 12) }));
-      if (!lines.length && res.bestMove) lines.push({ eval: { cp: 0 }, pv: [res.bestMove], san: pvToSan(fen, [res.bestMove]) });
-      positions[i] = { fen, eval: lines[0]?.eval ?? { cp: 0 }, lines, depth: opts.depth };
+      positions[i] = toPositionInfo(fen, res, opts.depth);
     }
     opts.onProgress?.(++done, fens.length);
   };
@@ -212,7 +207,7 @@ export async function analyzeGame(pgn: string, engine: AnalysisEngine, opts: Ana
   return buildAnalysis(headers, startFen, history, positions, opts.depth);
 }
 
-type VerboseMove = ReturnType<typeof parseGame>['history'][number];
+export type VerboseMove = ReturnType<typeof parseGame>['history'][number];
 
 function buildAnalysis(
   headers: Record<string, string>,
@@ -227,71 +222,16 @@ function buildAnalysis(
   const startPly = (Number(startFen.split(' ')[5]) - 1) * 2 + (startFen.split(' ')[1] === 'b' ? 1 : 0);
 
   history.forEach((m, i) => {
-    const before = positions[i];
-    const after = positions[i + 1];
-    const color = m.color;
-    const uci = m.lan;
-    const best = before.lines[0];
-    const second = before.lines[1];
-    const bestUci = best?.pv[0] ?? null;
-    const isBest = bestUci === uci;
-
-    // Evaluation of the position after the played move. If the engine's best move was played we
-    // use the "before" evaluation so search noise does not create artificial losses.
-    const evalAfter = isBest && best ? best.eval : after.eval;
-    const winBefore = winFor(before.eval, color);
-    const winAfter = winFor(evalAfter, color);
-    let loss = Math.max(0, winBefore - winAfter);
-
-    const legalCount = new Chess(m.before).moves().length;
-    const bookEntry = OPENINGS[epd(m.after)];
-    inBook = inBook && bookEntry !== undefined;
-    if (inBook && bookEntry) opening = { eco: bookEntry[0], name: bookEntry[1] };
-
-    let cls: Classification;
-    if (inBook) {
-      cls = 'book';
-      loss = 0;
-    } else if (legalCount === 1) {
-      cls = 'forced';
-      loss = 0;
-    } else {
-      cls = baseClassification(loss, isBest, before.eval, evalAfter, color);
-      if (cls === 'best' || cls === 'excellent') {
-        if (isBrilliant(m, before.eval, evalAfter, color)) cls = 'brilliant';
-        else if (isBest && isGreat(m, history[i - 1], best, second, color)) cls = 'great';
-      } else if (['good', 'inaccuracy', 'mistake', 'blunder'].includes(cls) && i > 0) {
-        if (isMiss(moves[i - 1], m, before, after, evalAfter, color, loss)) cls = 'miss';
-      }
-    }
-
-    const ply = startPly + i + 1;
-    const info: MoveInfo = {
-      ply,
-      moveNumber: Math.ceil(ply / 2),
-      color,
-      san: m.san,
-      uci,
-      from: m.from,
-      to: m.to,
-      fenBefore: m.before,
-      fenAfter: m.after,
-      evalBefore: before.eval,
-      evalAfter: after.eval,
-      bestUci,
-      bestSan: best?.san[0] ?? null,
-      bestLineSan: best?.san ?? [],
-      replyLineSan: after.lines[0]?.san ?? [],
-      loss,
-      winBefore,
-      winAfter,
-      accuracy: cls === 'book' || cls === 'forced' ? 100 : moveAccuracy(winBefore, winAfter),
-      classification: cls,
-      opening: inBook ? opening : undefined,
-      explanation: { title: '', lines: [] },
-    };
-    info.explanation = explainMove(info, before, after, inBook ? opening : undefined, moves[i - 1]);
-    moves.push(info);
+    const r = evaluateMove(m, positions[i], positions[i + 1], {
+      ply: startPly + i + 1,
+      inBookSoFar: inBook,
+      opening,
+      prevMove: moves[i - 1],
+      prevVerbose: history[i - 1],
+    });
+    inBook = r.inBook;
+    opening = r.opening;
+    moves.push(r.info);
   });
 
   const summary = (c: Color): PlayerSummary => {
@@ -312,6 +252,108 @@ function buildAnalysis(
     black: summary('b'),
     opening,
   };
+}
+
+export interface MoveContext {
+  /** 1-based ply number of this move. */
+  ply: number;
+  /** Were all earlier moves book moves? */
+  inBookSoFar: boolean;
+  /** Opening reached so far. */
+  opening?: { eco: string; name: string };
+  /** Analysis of the previous move, if any (used for "miss"). */
+  prevMove?: MoveInfo;
+  /** The previous move itself (used to ignore simple recaptures). */
+  prevVerbose?: { captured?: string; to: string };
+}
+
+/** Classifies and explains one move, given engine analysis of the positions before and after it. */
+export function evaluateMove(
+  m: VerboseMove,
+  before: PositionInfo,
+  after: PositionInfo,
+  ctx: MoveContext,
+): { info: MoveInfo; inBook: boolean; opening?: { eco: string; name: string } } {
+  const color = m.color;
+  const uci = m.lan;
+  const best = before.lines[0];
+  const second = before.lines[1];
+  const bestUci = best?.pv[0] ?? null;
+  const isBest = bestUci === uci;
+
+  // Evaluation of the position after the played move. If the engine's best move was played we
+  // use the "before" evaluation so search noise does not create artificial losses.
+  const evalAfter = isBest && best ? best.eval : after.eval;
+  const winBefore = winFor(before.eval, color);
+  const winAfter = winFor(evalAfter, color);
+  let loss = Math.max(0, winBefore - winAfter);
+
+  const legalCount = new Chess(m.before).moves().length;
+  const bookEntry = OPENINGS[epd(m.after)];
+  // Opening theory, unless the move is a real error (some named "openings" are traps such as
+  // Fool's Mate) or delivers mate.
+  const inBook = ctx.inBookSoFar && bookEntry !== undefined && loss < 0.1 && !m.san.includes('#');
+  const opening = inBook && bookEntry ? { eco: bookEntry[0], name: bookEntry[1] } : ctx.opening;
+
+  let cls: Classification;
+  if (inBook) {
+    cls = 'book';
+    loss = 0;
+  } else if (legalCount === 1) {
+    cls = 'forced';
+    loss = 0;
+  } else {
+    cls = baseClassification(loss, isBest, before.eval, evalAfter, color);
+    if (cls === 'best' || cls === 'excellent') {
+      if (isBrilliant(m, before.eval, evalAfter, color)) cls = 'brilliant';
+      else if (isBest && isGreat(m, ctx.prevVerbose, best, second, color)) cls = 'great';
+    } else if (['good', 'inaccuracy', 'mistake', 'blunder'].includes(cls) && ctx.prevMove) {
+      if (isMiss(ctx.prevMove, m, before, after, evalAfter, color, loss)) cls = 'miss';
+    }
+  }
+
+  const info: MoveInfo = {
+    ply: ctx.ply,
+    moveNumber: Math.ceil(ctx.ply / 2),
+    color,
+    san: m.san,
+    uci,
+    from: m.from,
+    to: m.to,
+    fenBefore: m.before,
+    fenAfter: m.after,
+    evalBefore: before.eval,
+    evalAfter: after.eval,
+    bestUci,
+    bestSan: best?.san[0] ?? null,
+    bestLineSan: best?.san ?? [],
+    replyLineSan: after.lines[0]?.san ?? [],
+    loss,
+    winBefore,
+    winAfter,
+    accuracy: cls === 'book' || cls === 'forced' ? 100 : moveAccuracy(winBefore, winAfter),
+    classification: cls,
+    opening: inBook ? opening : undefined,
+    explanation: { title: '', lines: [] },
+  };
+  info.explanation = explainMove(info, before, after, inBook ? opening : undefined, ctx.prevMove);
+  return { info, inBook, opening };
+}
+
+/** Analysis for a finished game position (mate / stalemate), which needs no engine. */
+export function terminalPosition(fen: string): PositionInfo | null {
+  const c = new Chess(fen);
+  if (c.isCheckmate()) return { fen, eval: { mate: 0, winner: other(c.turn()) }, lines: [], depth: 99 };
+  if (c.isStalemate() || c.isInsufficientMaterial()) return { fen, eval: { cp: 0 }, lines: [], depth: 99 };
+  return null;
+}
+
+/** Converts raw engine output for a position into PositionInfo (White's point of view). */
+export function toPositionInfo(fen: string, res: EngineResult, depth: number): PositionInfo {
+  const stm = fen.split(' ')[1] as Color;
+  const lines: Line[] = res.lines.map((l) => ({ eval: engineLineToEval(l, stm), pv: l.pv, san: pvToSan(fen, l.pv, 12) }));
+  if (!lines.length && res.bestMove) lines.push({ eval: { cp: 0 }, pv: [res.bestMove], san: pvToSan(fen, [res.bestMove]) });
+  return { fen, eval: lines[0]?.eval ?? { cp: 0 }, lines, depth };
 }
 
 // ---------- classification rules ----------
@@ -364,7 +406,7 @@ function isBrilliant(m: VerboseMove, before: Evaluation, after: Evaluation, c: C
  * Great: the engine's best move, and it is the only one that keeps the evaluation — the
  * second-best move is clearly worse. Simple recaptures don't count.
  */
-function isGreat(m: VerboseMove, prev: VerboseMove | undefined, best: Line, second: Line | undefined, c: Color): boolean {
+function isGreat(m: VerboseMove, prev: { captured?: string; to: string } | undefined, best: Line, second: Line | undefined, c: Color): boolean {
   if (!second) return false;
   const wBest = winFor(best.eval, c);
   const wSecond = winFor(second.eval, c);

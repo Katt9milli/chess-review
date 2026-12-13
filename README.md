@@ -7,6 +7,7 @@ A local web app that reviews your chess.com games move by move, in the style of 
 - **An explanation for every move**, e.g. *"This hangs the queen on c1: Black can simply take it with bxc1=Q+"* or *"White missed the chance to win the queen with Rxf6"*, plus the best move, its line and the engine's top two lines.
 - **Evaluation bar** next to the board, **evaluation graph** (click or hover to jump), **accuracy** per player and a **report** with counts for each classification.
 - **Rating graph** of your recent games, with bullet / blitz / rapid / daily filters.
+- **Try your own moves at any point**: drag a piece (or tap a piece, then a square) to explore a different line. The engine evaluates it live, and your moves get the same classifications and explanations. "Play engine's move" shows how the engine would answer; "Back to game" (or Esc) returns to the game.
 - Review any other game by pasting its **PGN**.
 
 Everything runs in your browser: Stockfish 18 (WebAssembly, the lite single-threaded build in `public/engine/`) analyses the game on your own CPU, using several workers in parallel. Finished reviews are cached in `localStorage`, so reopening a game is instant.
@@ -66,7 +67,9 @@ visitor's own device, so hosting costs nothing.
 
 ### Keyboard
 
-`←` / `→` step through moves · `↑` / `Home` start · `↓` / `End` end · `f` flip the board · ⚑ jumps to the next key moment.
+`←` / `→` step through moves (or through your own line) · `↑` / `Home` start · `↓` / `End` end · `Esc` leave your line · `f` flip the board · ⚑ jumps to the next key moment.
+
+While exploring, the green arrow shows the better move you could have played, and the blue arrow the engine's best move in the position on the board. Pawns promote to a queen.
 
 ## How moves are classified
 
@@ -74,7 +77,7 @@ Each position is searched by Stockfish (default depth 16, MultiPV 2). Evaluation
 
 | Classification | Rule |
 | --- | --- |
-| Book | The position is in the opening book (lichess `chess-openings` data, about 8,000 positions). |
+| Book | The position is in the opening book (lichess `chess-openings` data, about 8,000 positions), unless the move loses 10% or more (named traps such as Fool's Mate) or gives mate. |
 | Forced | It was the only legal move. |
 | Best | The engine's top move, or loses less than 0.3% win chance. |
 | Excellent | Loses < 2% |
@@ -100,6 +103,7 @@ src/
   chessUtil.ts     static exchange evaluation, material counting, PV helpers
   chesscom.ts      chess.com public API client
   storage.ts       localStorage cache
+  useLiveAnalysis.ts  live engine for the moves you try yourself
   components/      Home (account, rating graph, games), Review (board, eval bar, graph, coach, report)
   data/openings.json  opening book built by scripts/build-openings.mjs
 ```
