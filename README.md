@@ -9,33 +9,38 @@ A local web app that reviews your chess.com games move by move, in the style of 
 - **Rating graph** of your recent games, with bullet / blitz / rapid / daily filters.
 - Review any other game by pasting its **PGN**.
 
-Everything runs in your browser: Stockfish 18 (WebAssembly) analyses the game on your own CPU, using several workers in parallel. Finished reviews are cached in `localStorage`, so reopening a game is instant.
+Everything runs in your browser: Stockfish 18 (WebAssembly, the lite single-threaded build in `public/engine/`) analyses the game on your own CPU, using several workers in parallel. Finished reviews are cached in `localStorage`, so reopening a game is instant.
 
 ## Getting started (step by step)
 
-1. **Install Node.js** (one time): download the "LTS" version from https://nodejs.org and install it with the default options.
-2. **Download this app**: on this GitHub page, click the green **Code** button, then **Download ZIP**, and unzip it somewhere (for example your Desktop).
-3. **Open a terminal in the unzipped folder**:
-   - Windows: open the `chess-review` folder in File Explorer, click the address bar, type `cmd` and press Enter.
-   - Mac: open Terminal, type `cd ` (with a space), drag the `chess-review` folder into the window and press Enter.
-4. **Install** (first time only): type `npm install` and press Enter. Wait until it finishes.
-5. **Start the app**: type `npm run dev` and press Enter, then open http://localhost:5173 in your browser.
-6. Next time, only repeat steps 3 and 5. To stop the app, press `Ctrl + C` in the terminal.
+1. **Install Node.js** (one time): download the **LTS** version from https://nodejs.org and install it with the default options. If a terminal or launcher was already open, close it afterwards so it picks up Node.js.
+2. **Download this app**: on this GitHub page, click the green **Code** button, then **Download ZIP**, and unzip it somewhere easy (for example your Desktop).
+3. **Start it by double-clicking**, inside the unzipped folder:
+   - Windows: `start-windows.bat`. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**.
+   - Mac: `start-mac.command`. If macOS says it can't be opened, right-click it, choose **Open**, then **Open** again.
 
-## Run it
+   The first start installs what the app needs (about a minute). Then your browser opens http://localhost:5173 by itself. Keep the black window open while you use the app; close it to stop the app.
 
-You need [Node.js](https://nodejs.org) 18 or newer.
+### Or from a terminal
+
+You need [Node.js](https://nodejs.org) 18 or newer. In the app's folder (the one that contains `package.json`):
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:5173, type your chess.com username and click **Connect**.
-
-`npm install` also copies the Stockfish engine into `public/engine/` (the `postinstall` script).
+Then open http://localhost:5173.
 
 To build an optimised version: `npm run build`, then `npm run preview` to serve it.
+
+### If it doesn't start
+
+- **`'npm' is not recognized` / `command not found: npm`**: Node.js isn't installed, or the window was opened before installing it. Install Node.js and open a new window.
+- **`Could not read package.json` / `Missing script: "dev"`**: the terminal is in the wrong folder. Unzipping sometimes creates a folder inside a folder; go into the one that contains `package.json`.
+- **`'vite' is not recognized`**: `npm install` didn't finish. Run it again and wait until it ends.
+- **`running scripts is disabled on this system`** (Windows PowerShell): use `start-windows.bat`, or type `cmd` and press Enter first, then run the commands.
+- **`Port 5173 is in use`**: the app is already running in another window, or another program uses that port; the app will pick the next free port and show its address.
 
 ### Keyboard
 

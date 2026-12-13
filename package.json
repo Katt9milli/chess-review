@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "description": "Game review app: Stockfish analysis, move classification and explanations for your chess.com games",
   "scripts": {
-    "postinstall": "node scripts/copy-engine.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
@@ -12,8 +11,7 @@
     "chess.js": "^1.4.0",
     "react": "^19.3.1",
     "react-chessboard": "^5.12.4",
-    "react-dom": "^19.3.1",
-    "stockfish": "^18.0.8"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
@@ -24,5 +22,8 @@
     "vite": "^6.4.6"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  }
 }

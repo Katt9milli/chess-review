@@ -5,6 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    open: true, // opens the app in your browser on start
     // Fallback route to the chess.com public API in case the browser blocks a direct request.
     proxy: {
       '/chesscom': {
