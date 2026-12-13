@@ -1,5 +1,9 @@
 // Thin UCI wrapper around Stockfish running in a Web Worker.
 
+const IS_MOBILE =
+  typeof navigator !== 'undefined' &&
+  (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)));
+
 export interface EngineLine {
   /** Centipawns from the side to move's point of view (undefined when mate is set). */
   cp?: number;
@@ -22,7 +26,7 @@ export class Engine {
   private ready: Promise<void>;
   private multiPv = 1;
 
-  constructor(url = '/engine/stockfish.js') {
+  constructor(url = `${import.meta.env.BASE_URL}engine/stockfish.js`) {
     this.worker = new Worker(url);
     this.worker.onmessage = (e: MessageEvent) => {
       const line = typeof e.data === 'string' ? e.data : String(e.data);
@@ -30,7 +34,7 @@ export class Engine {
     };
     this.ready = (async () => {
       await this.sendAndWait('uci', (l) => l === 'uciok');
-      this.send('setoption name Hash value 32');
+      this.send(`setoption name Hash value ${IS_MOBILE ? 16 : 32}`);
       await this.isReady();
     })();
   }
@@ -178,5 +182,6 @@ export class EnginePool implements AnalysisEngine {
 
 function defaultPoolSize() {
   const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 2 : 2;
-  return Math.max(1, Math.min(4, cores - 1));
+  // Phones have many cores but little memory per tab: keep the pool small there.
+  return Math.max(1, Math.min(IS_MOBILE ? 2 : 4, cores - 1));
 }

@@ -34,6 +34,28 @@ Then open http://localhost:5173.
 
 To build an optimised version: `npm run build`, then `npm run preview` to serve it.
 
+## Use it on your phone
+
+**Anywhere (recommended):** the app is published as a website with GitHub Pages at
+`https://<your-github-username>.github.io/chess-review/` (see [Deploying](#deploying-to-github-pages)).
+Open that address on your phone. To get an app icon:
+
+- iPhone (Safari): tap the Share button, then **Add to Home Screen**.
+- Android (Chrome): tap the ⋮ menu, then **Add to Home screen** or **Install app**.
+
+**On your home Wi-Fi, from your computer:** start the app with `npm run phone` instead of `npm run dev`.
+It prints a `Network:` address such as `http://192.168.1.23:5173`; type that on your phone (same Wi-Fi).
+On Windows, click **Allow access** if the firewall asks. This only works while the computer runs the app.
+
+On a phone, swipe left or right on the board to move through the game; the move buttons stay at the bottom of the screen.
+
+### Deploying to GitHub Pages
+
+The workflow in `.github/workflows/pages.yml` builds and publishes the app on every push to `main`.
+One-time setup: on GitHub open the repository's **Settings → Pages** and set **Source** to **GitHub Actions**.
+(GitHub Pages needs a public repository on a free GitHub account.) The analysis engine runs on the
+visitor's own device, so hosting costs nothing.
+
 ### If it doesn't start
 
 - **`'npm' is not recognized` / `command not found: npm`**: Node.js isn't installed, or the window was opened before installing it. Install Node.js and open a new window.

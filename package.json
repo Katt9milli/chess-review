@@ -4,6 +4,7 @@
   "description": "Game review app: Stockfish analysis, move classification and explanations for your chess.com games",
   "scripts": {
     "dev": "vite",
+    "phone": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
   },

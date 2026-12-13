@@ -31,10 +31,12 @@ export interface ChessComProfile {
 
 const DIRECT = 'https://api.chess.com/pub';
 const PROXY = '/chesscom/pub'; // Vite dev/preview proxy (see vite.config.ts)
+// The proxy only exists when the app is served by Vite on your own computer, not on a static host.
+const HAS_PROXY = import.meta.env.DEV || /^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
 
 async function getJson<T>(path: string): Promise<T> {
   let lastError: unknown;
-  for (const base of [DIRECT, PROXY]) {
+  for (const base of HAS_PROXY ? [DIRECT, PROXY] : [DIRECT]) {
     try {
       const res = await fetch(base + path, { headers: { Accept: 'application/json' } });
       if (res.status === 404) throw new NotFoundError();

@@ -26,6 +26,7 @@ export function Review({ game, engine, depth, onBack }: { game: ReviewGame; engi
   const [tab, setTab] = useState<'report' | 'review'>('report');
   const [flipped, setFlipped] = useState(game.orientation === 'black');
   const [showBest, setShowBest] = useState(true);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     if (analysis) return;
@@ -134,7 +135,21 @@ export function Review({ game, engine, depth, onBack }: { game: ReviewGame; engi
       <div className="review-grid">
         <div className="board-col">
           <PlayerBar color={top} {...players[top]} />
-          <div className="board-wrap">
+          <div
+            className="board-wrap"
+            onTouchStart={(e) => (touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY })}
+            onTouchEnd={(e) => {
+              // Swipe left/right on the board to go forward/back a move.
+              const start = touchStart.current;
+              touchStart.current = null;
+              if (!start) return;
+              const dx = e.changedTouches[0].clientX - start.x;
+              const dy = e.changedTouches[0].clientY - start.y;
+              if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+              setTab('review');
+              go(dx < 0 ? ply + 1 : ply - 1);
+            }}
+          >
             <EvalBar evaluation={position.eval} flipped={flipped} />
             <Board move={move} fen={position.fen} orientation={orientation} showBest={showBest} />
           </div>
@@ -152,7 +167,7 @@ export function Review({ game, engine, depth, onBack }: { game: ReviewGame; engi
           </div>
 
           {tab === 'report' ? (
-            <Report analysis={analysis} players={players} onStart={() => { setTab('review'); go(Math.max(ply, 1)); }} ply={ply} go={go} />
+            <Report analysis={analysis} players={players} onStart={() => { setTab('review'); go(Math.max(ply, 1)); window.scrollTo({ top: 0 }); }} ply={ply} go={go} />
           ) : (
             <>
               <CoachCard analysis={analysis} move={move} ply={ply} showBest={showBest} setShowBest={setShowBest} />

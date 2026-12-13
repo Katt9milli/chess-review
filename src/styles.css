@@ -19,8 +19,13 @@
   box-sizing: border-box;
   min-width: 0;
 }
+html {
+  -webkit-text-size-adjust: 100%;
+}
 body {
   margin: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  -webkit-tap-highlight-color: transparent;
   background: var(--bg);
   color: var(--ink);
   font: 15px/1.5 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -351,7 +356,43 @@ details summary {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+@media (max-width: 900px) {
+  /* keep the move buttons in reach on phones and tablets */
+  .controls {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 16px rgba(0, 0, 0, 0.35);
+  }
+  .review {
+    padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+  .board-wrap {
+    touch-action: pan-y;
+  }
+}
 @media (max-width: 600px) {
+  .review {
+    padding: 8px 8px calc(80px + env(safe-area-inset-bottom));
+  }
+  .board-wrap {
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 6px;
+  }
+  .player-bar {
+    padding-left: 28px;
+  }
+  .page {
+    padding: 18px 12px 40px;
+  }
+  h1 {
+    font-size: 28px;
+  }
   .review-title {
     order: 3;
     flex-basis: 100%;
